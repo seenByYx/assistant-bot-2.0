@@ -1,0 +1,13 @@
+{
+  "name": "EchoPortalBot",
+  "private": true,
+  "devDependencies": {
+    "@tgcloud/cli": "^0.2.0"
+  },
+  "scripts": {
+    "deploy": "tgcloud push",
+    "status": "tgcloud status",
+    "run": "tgcloud run",
+    "test": "node tgcloud/lib/group-whisper.test.mjs && node tgcloud/lib/whisper-audit.test.mjs"
+  }
+}
