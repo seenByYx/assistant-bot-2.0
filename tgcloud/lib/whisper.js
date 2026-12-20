@@ -407,7 +407,7 @@ function getWhisperReadNoticeBlocks(userId, readerName) {
   return [{
     type: 'paragraph',
     text: [
-      '✅ Whisper read by ',
+      'Read by ',
       {
         type: 'text_mention',
         text: name,
