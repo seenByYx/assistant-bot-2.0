@@ -700,10 +700,6 @@ function getGuestWhisperNotice(whisper) {
           text: '🔒 A whisper for anyone.',
         },
         {
-          type: 'paragraph',
-          text: 'First person to tap Read opens it once.',
-        },
-        {
           type: 'buttons',
           buttons: [{
             text: '🔓 Read',
@@ -1820,7 +1816,7 @@ export async function handleWhisperInlineQuery(query) {
   const results = resultRows.map((row) => {
     const name = row.recipientName ?? 'the recipient';
     const html = row.everyone
-      ? '<p>🔒 A whisper to anyone.</p><p>First person other than the sender to tap Read opens it once.</p>'
+      ? '<p>🔒 A whisper to anyone.</p>'
       : `<p>🔒 A whisper for ${row.displayId
         ? `<a href="tg://user?id=${escapeRichMessageHtml(row.displayId)}">${escapeRichMessageHtml(name)}</a>`
         : escapeRichMessageHtml(name)}.</p><p>Only they can open it.</p>`;
