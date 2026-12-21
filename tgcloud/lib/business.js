@@ -67,6 +67,16 @@ async function saveSettings(settings) {
 async function cacheMessage(message) {
   const text = message.text ?? message.caption ?? null;
   if (!text) return;
+  try {
+    await cacheMessageInner(message, text);
+  } catch (error) {
+    // Cache is best-effort (e.g. migration not run yet); it must
+    // never block auto-replies or commands.
+    logError('Could not cache a business message:', error);
+  }
+}
+
+async function cacheMessageInner(message, text) {
   await db.insert(businessMessageCache)
     .values({
       connectionId: message.business_connection_id,
@@ -301,26 +311,35 @@ export async function handleBusinessMessage(message) {
 
   await cacheMessage(message);
 
-  const existingChat = await db.select()
+  let existingChat = null;
+  try {
+    existingChat = await db.select()
     .from(businessChats)
     .where(and(
       eq(businessChats.connectionId, message.business_connection_id),
       eq(businessChats.chatId, message.chat.id),
     ))
-    .get();
+      .get();
+  } catch (error) {
+    logError('Could not load business chat state:', error);
+  }
   const isFirstContact = !existingChat;
   if (isFirstContact) {
-    await db.insert(businessChats)
+    try {
+      await db.insert(businessChats)
       .values({
         connectionId: message.business_connection_id,
         chatId: message.chat.id,
         firstSeenAt: nowSeconds(),
         lastAwayReplyAt: null,
       })
-      .onConflictDoNothing({
-        target: [businessChats.connectionId, businessChats.chatId],
-      })
-      .run();
+        .onConflictDoNothing({
+          target: [businessChats.connectionId, businessChats.chatId],
+        })
+        .run();
+    } catch (error) {
+      logError('Could not record business chat:', error);
+    }
   }
 
   const settings = await getSettings();
@@ -333,11 +352,19 @@ export async function handleBusinessMessage(message) {
   });
   if (!autoReply) return;
 
-  await api.sendMessage({
-    business_connection_id: message.business_connection_id,
-    chat_id: message.chat.id,
-    text: autoReply.text,
-  });
+  try {
+    await api.sendMessage({
+      business_connection_id: message.business_connection_id,
+      chat_id: message.chat.id,
+      text: autoReply.text,
+    });
+  } catch (error) {
+    logError('Could not send business auto-reply:', error);
+    await notifyOwner(
+      `⚠️ Auto-reply failed for ${displayName(message.from)}: ${String(error?.description ?? error?.message ?? error).slice(0, 300)}`,
+    );
+    return;
+  }
   if (autoReply.kind === 'away') {
     await db.update(businessChats)
       .set({ lastAwayReplyAt: nowSeconds() })
