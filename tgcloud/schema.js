@@ -131,3 +131,37 @@ export const nightModeReplies = table('night_mode_replies', {
   userId: integer('user_id').primaryKey(),
   repliedAt: integer('replied_at').notNull(),
 });
+// Telegram Business (Chat Automation) connection for the owner.
+export const businessConnections = table('business_connections', {
+  id: text('id').primaryKey(),
+  userId: integer('user_id').notNull(),
+  isEnabled: boolean('is_enabled').notNull(),
+  rights: json('rights'),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+// Chats seen through the business connection (welcome / away cooldown).
+export const businessChats = table('business_chats', {
+  connectionId: text('connection_id').notNull(),
+  chatId: integer('chat_id').notNull(),
+  firstSeenAt: integer('first_seen_at').notNull(),
+  lastAwayReplyAt: integer('last_away_reply_at'),
+}, (t) => ({
+  connectionChat: primaryKey({ columns: [t.connectionId, t.chatId] }),
+}));
+
+// Recent business-chat messages, so deleted/edited ones can be reported
+// to the owner. Pruned after 7 days.
+export const businessMessageCache = table('business_message_cache', {
+  connectionId: text('connection_id').notNull(),
+  chatId: integer('chat_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  senderId: integer('sender_id'),
+  senderName: text('sender_name'),
+  text: text('text'),
+  createdAt: integer('created_at').notNull(),
+}, (t) => ({
+  connectionChatMessage: primaryKey({
+    columns: [t.connectionId, t.chatId, t.messageId],
+  }),
+}));
