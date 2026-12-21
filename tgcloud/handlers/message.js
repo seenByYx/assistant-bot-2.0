@@ -44,6 +44,7 @@ import {
   saveBroadcastPayload,
   startBroadcastCapture,
 } from '../lib/broadcast.js';
+import { handleOwnerBotDmCommand } from '../lib/business.js';
 import {
   handleWhisperMessage,
   handleWhisperPrivateContinuation,
@@ -291,6 +292,19 @@ export default async function (message, ctx) {
           text: '❌ Admins only.',
         });
       }
+      return;
+    }
+
+    // Chat Automation ".commands" must never be forwarded to the
+    // last active user.
+    try {
+      if (await handleOwnerBotDmCommand(message)) return;
+    } catch (error) {
+      logError('Could not handle a business command in the bot DM:', error);
+      await api.sendMessage({
+        chat_id: ADMIN_CHAT_ID,
+        text: '❌ Business command failed. Your message was not sent anywhere.',
+      });
       return;
     }
 

@@ -72,3 +72,8 @@ export function truncate(text, limit = 1000) {
   const value = String(text ?? '');
   return value.length > limit ? `${value.slice(0, limit)}…` : value;
 }
+
+export const OWNER_COMMANDS = new Set([
+  'away', 'awaymsg', 'welcome', 'welcomemsg', 'keyword', 'delkeyword',
+  'keywords', 'whisper', 'bio', 'name', 'status', 'help',
+]);

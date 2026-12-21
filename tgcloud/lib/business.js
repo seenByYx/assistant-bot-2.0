@@ -12,6 +12,7 @@ import { ADMIN_USER_ID } from './config.js';
 import {
   CACHE_TTL_SECONDS,
   DEFAULT_SETTINGS,
+  OWNER_COMMANDS,
   decideAutoReply,
   displayName,
   parseKeywordRule,
@@ -120,7 +121,7 @@ const HELP = [
   '• .help — this list',
 ].join('\n');
 
-async function handleOwnerCommand(message, command) {
+async function handleOwnerCommand(message, command, { fromBotDm = false } = {}) {
   const settings = await getSettings();
   const { name, rest } = command;
   let reply = null;
@@ -192,6 +193,10 @@ async function handleOwnerCommand(message, command) {
     reply = `Unknown command .${name}. Send .help in a private chat.`;
   }
 
+  if (fromBotDm) {
+    await notifyOwner(reply);
+    return;
+  }
   const deleted = await deleteTrigger(message);
   await notifyOwner(
     deleted ? reply : `${reply}\n\n⚠️ Could not delete the .${name} message — delete permission may be off.`,
@@ -395,4 +400,37 @@ export async function handleDeletedBusinessMessages(deleted) {
       `🗑️ Deleted in chat with ${displayName(deleted.chat)}:\n\n${lines.join('\n')}`,
     );
   }
+}
+
+// Owner commands typed in the bot DM itself. Without this, the normal
+// admin message handler forwards ".away on" etc. to the last active
+// user. Returns true when the message was a business command.
+export async function handleOwnerBotDmCommand(message) {
+  const command = parseOwnerCommand(message.text ?? '');
+  if (!command || !OWNER_COMMANDS.has(command.name)) return false;
+
+  if (command.name === 'whisper') {
+    await notifyOwner('.whisper works in the chat partner’s private chat, not here.');
+    return true;
+  }
+
+  let connectionId = message.business_connection_id ?? null;
+  if (!connectionId && (command.name === 'bio' || command.name === 'name')) {
+    const connection = await db.select()
+      .from(businessConnections)
+      .where(eq(businessConnections.userId, ADMIN_USER_ID))
+      .get();
+    connectionId = connection?.id ?? null;
+    if (!connectionId) {
+      await notifyOwner('No Chat Automation connection stored yet. Toggle it in Telegram settings once.');
+      return true;
+    }
+  }
+
+  await handleOwnerCommand(
+    { ...message, business_connection_id: connectionId },
+    command,
+    { fromBotDm: true },
+  );
+  return true;
 }
